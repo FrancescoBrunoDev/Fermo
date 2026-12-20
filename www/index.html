@@ -103,6 +103,7 @@
     width:100%;background:var(--paper);border:1px solid var(--line);color:var(--ink);
     border-radius:12px;padding:8px 11px;font:inherit;font-size:13px}
   input:focus,select:focus{outline:2px solid var(--ink);outline-offset:0;border-color:var(--ink)}
+  input:disabled,select:disabled{opacity:.35;cursor:not-allowed;background:var(--line)}
   input[type=checkbox].toggle{appearance:none;width:38px;height:22px;border-radius:999px;
     background:var(--line);position:relative;cursor:pointer;transition:background .15s;flex:none}
   input[type=checkbox].toggle::after{content:"";position:absolute;top:3px;left:3px;width:16px;
@@ -326,12 +327,24 @@ function renderCfgInputs(){
     const k=el.dataset.cfg;
     if(el.type==='checkbox'){
       el.checked=!!CFG[k];
-      el.onchange=()=>{CFG[k]=el.checked;markDirty();};
+      el.onchange=()=>{CFG[k]=el.checked;markDirty();updateRotationUI();};
     }else{
       el.value=CFG[k]??'';
       el.oninput=()=>{CFG[k]=(el.type==='number')?(parseInt(el.value)||0):el.value;markDirty();};
     }
-  });}
+  });
+  updateRotationUI();
+}
+
+function updateRotationUI(){
+  // When auto-rotation is paused, duration settings are irrelevant:
+  // disable them visually to avoid confusion.
+  const paused=!!CFG.rotation_paused;
+  const rotInput=document.querySelector('[data-cfg="rotate_seconds"]');
+  if(rotInput) rotInput.disabled=paused;
+  const dwellInput=$('ed_dwell');
+  if(dwellInput) dwellInput.disabled=paused;
+}
 
 function renderLists(){
   const box=$('lists');box.innerHTML='';
@@ -351,9 +364,10 @@ function renderLists(){
 function renderEditor(){
   const l=curList();
   $('ed_title').textContent=l?('List · '+l.title):'List';
-  if(!l){$('items').innerHTML='<i style="color:var(--dim)">no list selected</i>';return;}
+  if(!l){$('items').innerHTML='<i style="color:var(--dim)">no list selected</i>';updateRotationUI();return;}
   $('ed_name').value=l.title;$('ed_dwell').value=l.dwell||CFG.rotate_seconds;
   $('ed_en').checked=!!l.enabled;
+  updateRotationUI();
   const box=$('items');box.innerHTML='';
   l.items.forEach((it,idx)=>{
     const d=document.createElement('div');d.className='item';
