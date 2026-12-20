@@ -200,11 +200,35 @@
       <h2>Device</h2>
       <div class="grid2">
         <div><label class="f">Name</label><input type="text" data-cfg="name"></div>
-        <div><label class="f">Rotation (s)</label><input type="number" data-cfg="rotate_seconds"></div>
+        <div><label class="f">Default rotation (s)</label><input type="number" data-cfg="rotate_seconds"></div>
+      </div>
+      <p style="margin:4px 0 8px;color:var(--dim);font-size:11px">
+        Default time per list. Each list can override this with its own
+        <b>Duration</b> setting in the list editor.
+      </p>
+      <div class="enrow" style="margin:8px 0 12px">
+        <input type="checkbox" class="toggle" data-cfg="rotation_paused">
+        <span><b>Pause auto-rotation</b> — lists won't advance automatically.
+        The physical button (D7) and the web UI still work.</span>
+      </div>
+      <div class="grid2">
         <div><label class="f">Source poll (s)</label><input type="number" data-cfg="poll_seconds"></div>
-        <div><label class="f">Prime every N refresh</label><input type="number" data-cfg="prime_every"></div>
+        <div><label class="f">Anti-ghost prime every N</label><input type="number" data-cfg="prime_every"></div>
+      </div>
+      <p style="margin:4px 0 8px;color:var(--dim);font-size:11px">
+        <b>Source poll</b>: how often data sources are queried.
+        <b>Anti-ghost prime</b>: every N screen refreshes, a full black pass
+        clears ghosting residuals before drawing the new image. Lower = cleaner
+        but slower and more wear. Also triggered automatically when too many
+        pixels change (see threshold below).
+      </p>
+      <div class="grid2">
         <div><label class="f">Anti-ghost threshold %</label><input type="number" data-cfg="ghost_threshold"></div>
       </div>
+      <p style="margin:4px 0 8px;color:var(--dim);font-size:11px">
+        If more than this % of pixels changed since the last image, force a
+        prime pass even if not scheduled. Higher = fewer primes, lower = cleaner.
+      </p>
       <label class="f">Push secret (empty = open)</label>
       <input type="password" data-cfg="push_secret">
     </div>
@@ -299,8 +323,14 @@ function renderAll(){renderCfgInputs();renderLists();renderEditor();}
 
 function renderCfgInputs(){
   document.querySelectorAll('[data-cfg]').forEach(el=>{
-    const k=el.dataset.cfg;el.value=CFG[k]??'';
-    el.oninput=()=>{CFG[k]=(el.type==='number')?(parseInt(el.value)||0):el.value;markDirty();};
+    const k=el.dataset.cfg;
+    if(el.type==='checkbox'){
+      el.checked=!!CFG[k];
+      el.onchange=()=>{CFG[k]=el.checked;markDirty();};
+    }else{
+      el.value=CFG[k]??'';
+      el.oninput=()=>{CFG[k]=(el.type==='number')?(parseInt(el.value)||0):el.value;markDirty();};
+    }
   });}
 
 function renderLists(){

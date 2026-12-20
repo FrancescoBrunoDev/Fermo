@@ -32,6 +32,7 @@ DEFAULT_CONFIG = {
     "poll_seconds": 20,
     "prime_every": 8,
     "ghost_threshold": 15,
+    "rotation_paused": False,
     "push_secret": "",
     "lists": [
         {"id": "print", "title": "3D Print", "enabled": True, "dwell": 60,
@@ -352,12 +353,14 @@ class App:
                 self.last_hash = h
             self.dirty = False
             self.force = False
-        # list rotation (timer)
-        ens = self.enabled_idx()
-        l = self.cur_list()
-        dwell = int(l.get("dwell", self.config.get("rotate_seconds", 45))) * 1000
-        if len(ens) > 1 and time.ticks_diff(time.ticks_ms(), self.last_switch_ms) >= dwell:
-            self.next_list()
+        # list rotation (timer) — skipped when rotation_paused is set.
+        # The physical button still works when paused (manual override).
+        if not self.config.get("rotation_paused", False):
+            ens = self.enabled_idx()
+            l = self.cur_list()
+            dwell = int(l.get("dwell", self.config.get("rotate_seconds", 45))) * 1000
+            if len(ens) > 1 and time.ticks_diff(time.ticks_ms(), self.last_switch_ms) >= dwell:
+                self.next_list()
 
         # next-list button (D7 = GPIO44, active LOW with pull-up)
         if self.btn is not None:

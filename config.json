@@ -3,6 +3,7 @@
   "rotate_seconds": 45,
   "poll_seconds": 20,
   "prime_every": 8,
+  "rotation_paused": false,
   "push_secret": "",
   "lists": [
     {
