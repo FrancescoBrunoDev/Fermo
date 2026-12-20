@@ -5,7 +5,8 @@
 # findings from this session:
 #
 # 1. machine.SPI hardware: MicroPython v1.29.0 on XIAO ESP32-S3 hard
-#    faults on first write() -> SoftSPI is used (bit-bang, ~300 kbps).
+#    faults on first write() -> SoftSPI is used (bit-bang). At 2MHz
+#    baudrate the effective speed is ~1.2 Mbps (81ms for 12480 bytes).
 # 2. RAM is written with command 0x13 (bit 1 = black) and the entire
 #    image must be written (12480 bytes): partial writes start from an
 #    unknown address and corrupt the content.
@@ -49,7 +50,7 @@ class EPD_3in7:
     _RAM_BYTES = 30 * 416         # 12480
 
     def __init__(self, cs=2, dc=4, rst=5, busy=6, sck=7, mosi=9, miso=8,
-                 spi=None, baudrate=500_000):
+                 spi=None, baudrate=2_000_000):
         if spi is None:
             # SoftSPI: software bit-bang, no DMA (MicroPython v1.29 bug)
             # miso does not exist on e-paper: dummy free pin (D9/GPIO8)
