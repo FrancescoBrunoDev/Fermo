@@ -61,7 +61,8 @@ SCHEMA = {
         "label": "Wallpaper (image from flash, center-cropped to span)",
         "fields": [("name", "Display name", "str", "Wallpaper"),
                    ("slots", "Wallpaper slots (e.g. 0,1,2, empty=all)", "str", ""),
-                   ("random", "Random slot each rotation", "bool", False)],
+                   ("random", "Random slot each rotation", "bool", False),
+                   ("change_seconds", "Min seconds between changes (0=on list rotation)", "int", 0)],
         "default_span": 1,
     },
 }
@@ -349,6 +350,11 @@ def _fetch_notifications(item, ctx):
                 lines=_notif_lines(items, int(item.get("max", 5)) * 2, ctx))
 
 
+# Module-level state for wallpaper change throttling.
+# Maps list_id -> (last_change_timestamp, current_slot)
+_wp_state = {}
+
+
 def _fetch_wallpaper(item, ctx):
     """Read a raw 1-bit wallpaper from flash and return it fullscreen.
 
@@ -359,7 +365,9 @@ def _fetch_wallpaper(item, ctx):
 
     If the item has multiple slots (e.g. "0,1,2"), rotates using the
     index in ctx['wallpaper_idx'] (incremented by main.py on each rotation).
-    If 'random' is true, picks a random slot on each fetch instead.
+    If 'random' is true, picks a random slot. The 'change_seconds' field
+    throttles how often the slot can change: 0 means change on every
+    list rotation, >0 means at most once every N seconds.
     """
     import wallpaper
     name = item.get("name", "Wallpaper")
@@ -377,11 +385,25 @@ def _fetch_wallpaper(item, ctx):
             slots = [0]
 
     if item.get("random"):
-        # Random mode: pick a random slot on each fetch
+        # Random mode with optional time-based throttling.
+        # change_seconds=0: pick a new random slot on every fetch
+        # change_seconds>0: keep current slot until N seconds have passed
         import random
-        slot = slots[random.getrandbits(8) % len(slots)]
+        change_sec = int(item.get("change_seconds", 0) or 0)
+        lid = ctx.get("list_id", "?")
+        now = time.time()
+        last_time, cur_slot = _wp_state.get(lid, (0, -1))
+
+        if change_sec > 0 and cur_slot >= 0 and (now - last_time) < change_sec:
+            # Not enough time passed: keep current slot
+            slot = cur_slot if cur_slot in slots else slots[0]
+        else:
+            # Time to change: pick a new random slot
+            slot = slots[random.getrandbits(8) % len(slots)]
+            _wp_state[lid] = (now, slot)
     else:
-        # Sequential mode: rotate through slots
+        # Sequential mode: rotate through slots using wallpaper_idx
+        # (incremented by main.py on each list rotation)
         idx = ctx.get("wallpaper_idx", 0) % len(slots)
         slot = slots[idx]
 

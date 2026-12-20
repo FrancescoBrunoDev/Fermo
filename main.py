@@ -141,7 +141,8 @@ class App:
         return {"now": net.now(),
                 "clock_ok": net.ntp_ok(),
                 "notifications": self.notifications,
-                "wallpaper_idx": self.wallpaper_idx.get(lid, 0)}
+                "wallpaper_idx": self.wallpaper_idx.get(lid, 0),
+                "list_id": lid}
 
     def poll(self):
         l = self.cur_list()
