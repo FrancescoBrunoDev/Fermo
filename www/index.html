@@ -464,7 +464,7 @@ async function pollNotifs(){try{const d=await api('/api/notifications');
     :'<i style="color:var(--dim)">none</i>';}catch(e){}}
 
 // ---- Wallpaper ----
-// Render a 1-bit raw buffer (240x416, LSB-first) to a canvas
+// Render a 1-bit raw buffer (240x416, MSB-first) to a canvas
 function renderWpPreview(canvas, b64){
   const ctx=canvas.getContext('2d');
   const img=ctx.createImageData(240,416);
@@ -472,7 +472,7 @@ function renderWpPreview(canvas, b64){
   const D=img.data;
   for(let b=0;b<n;b++){const v=bin.charCodeAt(b);
     for(let j=0;j<8;j++){const x=(b%30)*8+j,y=(b/30)|0;
-      const p=(y*240+x)*4,on=(v>>j)&1;
+      const p=(y*240+x)*4,on=(v>>(7-j))&1;
       D[p]=D[p+1]=D[p+2]=on?24:244;D[p+3]=255;}}
   ctx.putImageData(img,0,0);
 }
@@ -487,7 +487,7 @@ async function pollWallpapers(){try{
   for(const s of d.slots){
     const row=document.createElement('div');
     row.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)';
-    row.innerHTML=`<canvas width="60" height="104" style="width:60px;height:104px;border:1px solid var(--line);border-radius:6px;background:#fff;flex:none"></canvas>
+    row.innerHTML=`<canvas width="240" height="416" style="width:60px;height:104px;border:1px solid var(--line);border-radius:6px;background:#fff;flex:none;image-rendering:pixelated"></canvas>
       <div style="flex:1;min-width:0">
         <b style="font-size:13px">slot ${s}</b>
         <div style="color:var(--dim);font-size:11px">240×416 · 1-bit</div>
