@@ -241,6 +241,19 @@ class Server:
             # List wallpaper slots present on flash
             import wallpaper
             return self._json(conn, {"slots": wallpaper.list_slots()})
+        if path == "/api/wallpaper/image" and method == "GET":
+            # Return wallpaper raw data as base64 for preview
+            import wallpaper
+            import ubinascii
+            try:
+                slot = int(query.split("slot=")[1].split("&")[0]) if "slot=" in query else 0
+            except (ValueError, IndexError):
+                slot = 0
+            data = wallpaper.load_slot(slot)
+            if data is None:
+                return self._err(conn, "slot %d empty" % slot, 404)
+            b64 = ubinascii.b2a_base64(bytes(data)).decode().strip()
+            return self._json(conn, {"slot": slot, "w": 240, "h": 416, "b64": b64})
         if path == "/api/wallpaper" and method == "POST":
             # BMP upload: ?slot=N, body = BMP file (1-bit or 24-bit).
             # The BMP is decoded NOW (one-time) and saved as

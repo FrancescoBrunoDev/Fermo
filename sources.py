@@ -60,7 +60,8 @@ SCHEMA = {
     "wallpaper": {
         "label": "Wallpaper (image from flash, center-cropped to span)",
         "fields": [("name", "Display name", "str", "Wallpaper"),
-                   ("slots", "Wallpaper slots (e.g. 0,1,2)", "str", "0")],
+                   ("slots", "Wallpaper slots (e.g. 0,1,2)", "str", "0"),
+                   ("random", "Random slot each rotation", "bool", False)],
         "default_span": 1,
     },
 }
@@ -358,6 +359,7 @@ def _fetch_wallpaper(item, ctx):
 
     If the item has multiple slots (e.g. "0,1,2"), rotates using the
     index in ctx['wallpaper_idx'] (incremented by main.py on each rotation).
+    If 'random' is true, picks a random slot on each fetch instead.
     """
     name = item.get("name", "Wallpaper")
     raw = str(item.get("slots", "0"))
@@ -370,8 +372,14 @@ def _fetch_wallpaper(item, ctx):
     if not slots:
         slots = [0]
 
-    idx = ctx.get("wallpaper_idx", 0) % len(slots)
-    slot = slots[idx]
+    if item.get("random"):
+        # Random mode: pick a random slot on each fetch
+        import random
+        slot = slots[random.getrandbits(8) % len(slots)]
+    else:
+        # Sequential mode: rotate through slots
+        idx = ctx.get("wallpaper_idx", 0) % len(slots)
+        slot = slots[idx]
 
     import wallpaper
     data = wallpaper.load_slot(slot)
