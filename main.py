@@ -80,6 +80,17 @@ class App:
         self.wdt = None
         self.prev_buf = None   # previous framebuffer: ghosting detection
         self.wallpaper_idx = {}  # list_id -> current wallpaper slot index
+        # Next-list button on D7 (GPIO44), active LOW with internal pull-up.
+        # Button connects GPIO44 to GND when pressed.
+        self.btn = None
+        self.btn_prev = False
+        self.btn_last_ms = 0
+        try:
+            from machine import Pin
+            self.btn = Pin(44, Pin.IN, Pin.PULL_UP)
+            print("main: next-list button on GPIO44 (D7)")
+        except Exception as e:
+            print("main: button init failed:", e)
 
     # ---------- config / lists ----------
 
@@ -285,6 +296,26 @@ class App:
         render.draw_list(self.epd.fb, self.epd.buffer, views, "wifi setup")
         self.epd.display(prime=True)
 
+    # ---------- list rotation ----------
+
+    def next_list(self):
+        """Advance to the next enabled list. Called by timer or button."""
+        ens = self.enabled_idx()
+        if len(ens) <= 1:
+            return
+        for k in range(len(self.lists())):
+            self.cur = (self.cur + 1) % len(self.lists())
+            if self.cur in ens:
+                break
+        self.last_switch_ms = time.ticks_ms()
+        self.last_poll_ms = None  # immediate poll of new list
+        self.dirty = True          # and redraw with new list
+        self.need_prime = True       # rotation: black pass anti-ghosting
+        # Advance wallpaper of incoming list (URL rotation).
+        # Default -1: first increment brings to 0 (first slot).
+        new_lid = self.cur_list().get("id", "?")
+        self.wallpaper_idx[new_lid] = self.wallpaper_idx.get(new_lid, -1) + 1
+
     # ---------- main loop ----------
 
     def step(self):
@@ -321,23 +352,22 @@ class App:
                 self.last_hash = h
             self.dirty = False
             self.force = False
-        # list rotation
+        # list rotation (timer)
         ens = self.enabled_idx()
         l = self.cur_list()
         dwell = int(l.get("dwell", self.config.get("rotate_seconds", 45))) * 1000
         if len(ens) > 1 and time.ticks_diff(time.ticks_ms(), self.last_switch_ms) >= dwell:
-            for k in range(len(self.lists())):
-                self.cur = (self.cur + 1) % len(self.lists())
-                if self.cur in ens:
-                    break
-            self.last_switch_ms = time.ticks_ms()
-            self.last_poll_ms = None  # immediate poll of new list
-            self.dirty = True          # and redraw with new list
-            self.need_prime = True       # rotation: black pass anti-ghosting
-            # Advance wallpaper of incoming list (URL rotation).
-            # Default -1: first increment brings to 0 (first URL).
-            new_lid = self.cur_list().get("id", "?")
-            self.wallpaper_idx[new_lid] = self.wallpaper_idx.get(new_lid, -1) + 1
+            self.next_list()
+
+        # next-list button (D7 = GPIO44, active LOW with pull-up)
+        if self.btn is not None:
+            pressed = self.btn.value() == 0
+            now_ms = time.ticks_ms()
+            if pressed and not self.btn_prev and time.ticks_diff(now_ms, self.btn_last_ms) > 300:
+                self.btn_last_ms = now_ms
+                print("main: button pressed, next list")
+                self.next_list()
+            self.btn_prev = pressed
 
 
 def run(duration_s=None, port=80):
