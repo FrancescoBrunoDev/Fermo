@@ -1,0 +1,16 @@
+# Firmware and backups stay local (heavy / downloadable)
+*.bin
+backup/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets / local data
+.env
+wifi.json
+notifications.json
+/tmp/
+*.png
+analyze_photo.py
